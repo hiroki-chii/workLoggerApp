@@ -448,6 +448,23 @@ body {
 }
 
 /* Charts */
+.stats-grid.with-trend {
+  grid-template-columns: repeat(auto-fit, minmax(max(300px, 40%), 1fr));
+}
+
+.with-trend > .card:first-child {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.trend-period {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  color: var(--text-main);
+  background: rgba(139, 92, 246, 0.12);
+}
+
 .chart-container {
   height: 300px;
   position: relative;

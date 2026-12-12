@@ -10,8 +10,8 @@ export class TauriDesktopApi extends UnavailableDesktopApi {
   getSettings() { return invoke('get_settings'); }
   getWindowRules() { return invoke('get_window_rules'); }
   getWindowTitles() { return invoke('get_window_titles'); }
-  getActivityStatistics({ startDate, endDate, groupBy }) {
-    return invoke('get_activity_statistics', { startDate, endDate, groupBy });
+  getActivityStatistics({ startDate, endDate, groupBy, bucketBy }) {
+    return invoke('get_activity_statistics', { startDate, endDate, groupBy, bucketBy });
   }
   getActivityHistory() { return invoke('get_activity_history'); }
   getHistoryCsv({ startDate, endDate }) {

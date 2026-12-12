@@ -7,6 +7,7 @@ import {
   Clock,
   Calendar,
   PieChart,
+  ChartLine,
   List,
   Grid,
 
@@ -36,9 +37,12 @@ import {
 } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import { RemainingTime, ActivityProgress } from './ActivityTimer';
+import ActivityLineChart from './ActivityLineChart';
+import { mergeAndSortStats, timeBucketFor } from './utils/dashboard-stats';
 import { createScreenLoader } from './utils/screen-data.mjs';
 import { useTheme } from './ThemeProvider';
 import {
+  applyWindowRules,
   getStatusColor,
   getStatusTextColor,
   getStatusTheme,
@@ -84,23 +88,6 @@ const parseStartTime = (str) => {
   }
 };
 
-
-// ウィンドウ名置換ルールの適用関数
-const applyWindowRules = (title, rules = []) => {
-  if (!title || title === 'アイドル状態' || title === '無操作') return { displayTitle: title, originalTitle: title, isReplaced: false, color: null };
-
-  for (const rule of rules) {
-    let match = false;
-    if (rule.match_type === 'exact') match = title === rule.keyword;
-    else if (rule.match_type === 'startsWith') match = title.startsWith(rule.keyword);
-    else match = title.includes(rule.keyword); // contains
-
-    if (match) {
-      return { displayTitle: rule.replace_with, originalTitle: title, isReplaced: true, color: rule.color };
-    }
-  }
-  return { displayTitle: title, originalTitle: title, isReplaced: false, color: null };
-};
 
 // ウィンドウタイトル表示用の共通ヘルパー
 const renderWindowTitle = (log) => {
@@ -291,9 +278,8 @@ function App() {
   const miniDragMoveRef = useRef(null);
   const miniDragMoveScheduledRef = useRef(false);
   if (!loaderRef.current) loaderRef.current = createScreenLoader(desktopApi);
-  const [stats, setStats] = useState([]);
-  const [totalAppsCount, setTotalAppsCount] = useState(0);
-  const [totalWindowsCount, setTotalWindowsCount] = useState(0);
+  const [dashboard, setDashboard] = useState(null);
+  const { stats = [], totalAppsCount = 0, totalWindowsCount = 0 } = dashboard ?? {};
 
   const flushMiniDragMove = () => {
     if (miniDragMoveScheduledRef.current) return;
@@ -410,7 +396,8 @@ function App() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportRange, setExportRange] = useState({ start: today, end: today });
   const [dateRange, setDateRange] = useState(weekRange);
-  const [viewMode, setViewMode] = useState('pie'); // 'pie', 'list'
+  const [viewMode, setViewMode] = useState('pie');
+  const bucketBy = viewMode === 'line' ? timeBucketFor(dateRange) : undefined;
   const [groupBy, setGroupBy] = useState('windowTitle'); // 'appName', 'windowTitle'
   const [breakdownLogs, setBreakdownLogs] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
@@ -441,7 +428,7 @@ function App() {
       };
 
       const data = await loaderRef.current.load({
-        mini: isMiniMode, tab: activeTab, range, signal: controller.signal
+        mini: isMiniMode, tab: activeTab, range, groupBy, bucketBy, signal: controller.signal
       });
       if (controller.signal.aborted) return;
       const { statsApps: statsAppsData, statsWindows: statsWindowsData, logs: logsData,
@@ -461,70 +448,16 @@ function App() {
         return { ...cell, topWindowDisplay: ruleResult.displayTitle, topWindowOriginal: ruleResult.originalTitle, color: ruleResult.color };
       });
 
-      // statsData の置換と再集計、表示数の制限
-      const maxLen = 20;
-      const truncateName = (str) => {
-        if (!str) return '不明なウィンドウ';
-        return str.length > maxLen ? str.substring(0, maxLen) + '...' : str;
-      };
-
-      const maxItems = 6;
-
-      // Merge unique windows
-      const mergedWindows = {};
-      statsWindowsData.forEach(stat => {
-        const rawName = stat.name || '不明なウィンドウ';
-        const ruleResult = applyWindowRules(rawName, rulesData);
-        const disp = ruleResult.displayTitle || '不明なウィンドウ';
-        const truncated = truncateName(disp);
-
-        if (!mergedWindows[truncated]) {
-          mergedWindows[truncated] = { name: truncated, count: 0, color: ruleResult.color };
-        }
-        mergedWindows[truncated].count += stat.count;
-      });
-
-      // Merge unique apps
-      const mergedApps = {};
-      statsAppsData.forEach(stat => {
-        const rawName = stat.name || '不明なアプリ';
-        const truncated = truncateName(rawName);
-
-        if (!mergedApps[truncated]) {
-          mergedApps[truncated] = { name: truncated, count: 0, color: null };
-        }
-        mergedApps[truncated].count += stat.count;
-      });
-
       if (data.needs.stats) {
-        setTotalAppsCount(Object.keys(mergedApps).length);
-        setTotalWindowsCount(Object.keys(mergedWindows).length);
+        const apps = mergeAndSortStats(statsAppsData);
+        const windows = mergeAndSortStats(statsWindowsData, rulesData);
+        setDashboard({
+          dateRange, groupBy, bucketBy,
+          stats: groupBy === 'windowTitle' ? windows.items : apps.items,
+          totalAppsCount: apps.totalUnique,
+          totalWindowsCount: windows.totalUnique
+        });
       }
-
-      let processedStats = [];
-      if (groupBy === 'windowTitle') {
-        const sorted = Object.values(mergedWindows).sort((a, b) => b.count - a.count);
-        if (sorted.length > maxItems) {
-          const topStats = sorted.slice(0, maxItems - 1);
-          const others = sorted.slice(maxItems - 1).reduce((acc, curr) => acc + curr.count, 0);
-          topStats.push({ name: 'その他', count: others, color: '#94a3b8' });
-          processedStats = topStats;
-        } else {
-          processedStats = sorted;
-        }
-      } else {
-        const sorted = Object.values(mergedApps).sort((a, b) => b.count - a.count);
-        if (sorted.length > maxItems) {
-          const topStats = sorted.slice(0, maxItems - 1);
-          const others = sorted.slice(maxItems - 1).reduce((acc, curr) => acc + curr.count, 0);
-          topStats.push({ name: 'その他', count: others, color: '#94a3b8' });
-          processedStats = topStats;
-        } else {
-          processedStats = sorted;
-        }
-      }
-
-      if (data.needs.stats) setStats(processedStats);
       if (data.needs.logs) setLogs(processedLogs);
       if (data.needs.heatmap) setHeatmapData(processedHeatmap);
       setSettings(settingsData);
@@ -667,7 +600,7 @@ function App() {
       document.removeEventListener('visibilitychange', visibilityChanged);
       unsubscribe();
     };
-  }, [dateRange, groupBy, activeTab, isMiniMode]);
+  }, [dateRange, groupBy, bucketBy, activeTab, isMiniMode]);
 
   useEffect(() => {
     document.documentElement.classList.add('power-saving');
@@ -835,11 +768,15 @@ function App() {
     }
   };
 
+  const statsTitle = groupBy === 'windowTitle' ? 'ウィンドウごとの時間' : 'アプリごとの時間';
+  const bucketLabel = { hour: '時間別', day: '日別', month: '月別' }[bucketBy];
   const renderStatsView = () => {
-    if (stats.length === 0) {
+    const pending = dashboard?.dateRange !== dateRange || dashboard.groupBy !== groupBy ||
+      (bucketBy && dashboard.bucketBy !== bucketBy);
+    if (pending || stats.length === 0) {
       return (
         <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
-          期間内のデータはまだありません
+          {pending ? (error ? '集計できませんでした' : '集計中…') : '期間内のデータはまだありません'}
         </div>
       );
     }
@@ -847,6 +784,17 @@ function App() {
     switch (viewMode) {
       case 'pie':
         return <Pie data={pieData} options={chartOptions} />;
+      case 'line':
+        return (
+          <ActivityLineChart
+            key={groupBy}
+            stats={stats}
+            dateRange={dateRange}
+            bucketBy={bucketBy}
+            interval={Number(settings.sampling_interval) || 10}
+            title={`${statsTitle}（${bucketLabel}の折れ線グラフ）`}
+          />
+        );
       case 'list':
         const total = stats.reduce((acc, curr) => acc + curr.count, 0);
         return (
@@ -947,20 +895,23 @@ function App() {
                 </div>
               )}
 
-              <section className="stats-grid fade-in" style={{ animationDelay: '0.1s' }}>
+              <section className={`stats-grid fade-in ${viewMode === 'line' ? 'with-trend' : ''}`} style={{ animationDelay: '0.1s' }}>
                 <div className="card">
                   <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', height: 'auto', minHeight: '1.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap' }}>
-                      <PieChart size={20} /> {groupBy === 'windowTitle' ? 'ウィンドウごとの時間' : 'アプリごとの時間'}
+                      {viewMode === 'line' ? <ChartLine size={20} /> : <PieChart size={20} />}
+                      {statsTitle}
+                      {bucketLabel && <span className="trend-period">{bucketLabel}</span>}
                     </div>
-                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'nowrap' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                       <div className="toggle-group">
-                        <button className={groupBy === 'windowTitle' ? 'active' : ''} onClick={() => setGroupBy('windowTitle')}>ウィンドウ</button>
-                        <button className={groupBy === 'appName' ? 'active' : ''} onClick={() => setGroupBy('appName')}>アプリ</button>
+                        <button className={groupBy === 'windowTitle' ? 'active' : ''} aria-pressed={groupBy === 'windowTitle'} onClick={() => setGroupBy('windowTitle')}>ウィンドウ</button>
+                        <button className={groupBy === 'appName' ? 'active' : ''} aria-pressed={groupBy === 'appName'} onClick={() => setGroupBy('appName')}>アプリ</button>
                       </div>
-                      <div className="view-mode-toggle">
-                        <button className={viewMode === 'pie' ? 'active' : ''} onClick={() => setViewMode('pie')} title="円グラフ"><PieChart size={16} /></button>
-                        <button className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')} title="リスト表示"><List size={16} /></button>
+                      <div className="view-mode-toggle" role="group" aria-label="表示形式">
+                        <button className={viewMode === 'pie' ? 'active' : ''} aria-pressed={viewMode === 'pie'} onClick={() => setViewMode('pie')} title="円グラフ"><PieChart size={16} /></button>
+                        <button className={viewMode === 'line' ? 'active' : ''} aria-pressed={viewMode === 'line'} onClick={() => setViewMode('line')} title="折れ線グラフ"><ChartLine size={16} /></button>
+                        <button className={viewMode === 'list' ? 'active' : ''} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')} title="リスト表示"><List size={16} /></button>
                       </div>
                     </div>
                   </div>
@@ -1729,7 +1680,7 @@ function App() {
                     </div>
                     <div className="tip-item">
                       <h5>集計単位の切り替え</h5>
-                      <p>ダッシュボードや詳細内訳画面では、ウィンドウごととアプリごとの集計をいつでもトグル切り替え可能です。</p>
+                      <p>ダッシュボードと詳細内訳では、ウィンドウ別・アプリ別を切り替えられます。ダッシュボードの折れ線グラフでは、1日なら時間別、2〜366日なら日別、それより長い期間は月別に作業時間を表示します。下の凡例はクリックで各線の表示を切り替え、ダブルクリックでその項目だけを表示します。もう一度ダブルクリックすると全項目を表示します。</p>
                     </div>
                     <div className="tip-item">
                       <h5>ミニ画面（ウィジェット）</h5>

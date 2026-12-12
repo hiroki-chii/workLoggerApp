@@ -57,36 +57,21 @@ export const calcProgressGradient = (fatigueData) => {
   return 'linear-gradient(90deg, #10b981, #34d399)';
 };
 
-// stats データのマージ＆ソート共通処理
-export const mergeAndSortStats = (rawData, rulesOrNull, truncateFn, maxItems, applyWindowRulesFn) => {
-  const merged = {};
-  rawData.forEach(stat => {
-    const rawName = stat.name || '不明';
-    let displayName = rawName;
-    let color = null;
+// ウィンドウ名置換ルールの適用関数
+export const applyWindowRules = (title, rules = []) => {
+  if (!title || title === 'アイドル状態' || title === '無操作') return { displayTitle: title, originalTitle: title, isReplaced: false, color: null };
 
-    // ウィンドウルールの適用（ルールが渡された場合のみ）
-    if (rulesOrNull && applyWindowRulesFn) {
-      const ruleResult = applyWindowRulesFn(rawName, rulesOrNull);
-      displayName = ruleResult.displayTitle || '不明';
-      color = ruleResult.color;
+  for (const rule of rules) {
+    let match = false;
+    if (rule.match_type === 'exact') match = title === rule.keyword;
+    else if (rule.match_type === 'startsWith') match = title.startsWith(rule.keyword);
+    else match = title.includes(rule.keyword); // contains
+
+    if (match) {
+      return { displayTitle: rule.replace_with, originalTitle: title, isReplaced: true, color: rule.color };
     }
-
-    const truncated = truncateFn(displayName);
-    if (!merged[truncated]) {
-      merged[truncated] = { name: truncated, count: 0, color };
-    }
-    merged[truncated].count += stat.count;
-  });
-
-  const sorted = Object.values(merged).sort((a, b) => b.count - a.count);
-  if (sorted.length > maxItems) {
-    const topStats = sorted.slice(0, maxItems - 1);
-    const others = sorted.slice(maxItems - 1).reduce((acc, curr) => acc + curr.count, 0);
-    topStats.push({ name: 'その他', count: others, color: '#94a3b8' });
-    return { items: topStats, totalUnique: Object.keys(merged).length };
   }
-  return { items: sorted, totalUnique: Object.keys(merged).length };
+  return { displayTitle: title, originalTitle: title, isReplaced: false, color: null };
 };
 
 // ポモドーロの残り時間を表示用にフォーマット
