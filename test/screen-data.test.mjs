@@ -28,3 +28,23 @@ test('dashboard skips log history, heatmap and title scan', async () => {
   assert.equal(calls.includes('titles'), false);
   assert.deepEqual(calls.filter(call => call.startsWith('stats:')).sort(), ['stats:appName', 'stats:windowTitle']);
 });
+
+test('line chart requests time buckets only for the visible grouping', async () => {
+  const calls = [];
+  const loader = createScreenLoader({
+    getSettings: () => ({}),
+    getWindowRules: () => [],
+    getActivityStatistics: ({ groupBy, bucketBy }) => { calls.push([groupBy, bucketBy]); return []; },
+    getFatigue: () => ({}),
+    getStatus: () => ({})
+  });
+  const request = { mini: false, tab: 'dashboard', range: {}, signal: new AbortController().signal };
+  await loader.load({ ...request, groupBy: 'appName', bucketBy: 'day' });
+  await loader.load({ ...request, groupBy: 'windowTitle', bucketBy: 'hour' });
+  await loader.load({ ...request, groupBy: 'windowTitle' });
+  assert.deepEqual(calls, [
+    ['appName', 'day'], ['windowTitle', undefined],
+    ['appName', undefined], ['windowTitle', 'hour'],
+    ['appName', undefined], ['windowTitle', undefined]
+  ]);
+});

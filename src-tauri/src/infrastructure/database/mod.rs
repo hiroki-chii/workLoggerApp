@@ -39,10 +39,20 @@ pub struct WindowRuleInput {
     pub color: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeBucket {
+    Hour,
+    Day,
+    Month,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Statistic {
     pub name: Option<String>,
     pub count: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bucket: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -409,18 +419,32 @@ impl Database {
         start_date: Option<&str>,
         end_date: Option<&str>,
         group_by: Option<&str>,
+        bucket_by: Option<TimeBucket>,
     ) -> AppResult<Vec<Statistic>> {
         let group_column = if group_by == Some("windowTitle") {
             "windowTitle"
         } else {
             "appName"
         };
+        let bucket = match bucket_by {
+            Some(TimeBucket::Hour) => "strftime('%H:00', timestamp, 'localtime')",
+            Some(TimeBucket::Day) => "date(timestamp, 'localtime')",
+            Some(TimeBucket::Month) => "strftime('%Y-%m', timestamp, 'localtime')",
+            None => "NULL",
+        };
         let (clause, parameters) = period_filter(start_date, end_date, true)?;
         self.with_connection(|connection| {
-            let query = format!("SELECT {group_column} AS name, COUNT(*) AS count FROM logs{clause} GROUP BY name ORDER BY count DESC");
+            let query = format!(
+                "SELECT {group_column} AS name, COUNT(*) AS count, {bucket} AS bucket
+                 FROM logs{clause} GROUP BY name, bucket ORDER BY count DESC"
+            );
             let mut statement = connection.prepare(&query)?;
             let rows = statement.query_map(params_from_iter(parameters), |row| {
-                Ok(Statistic { name: row.get(0)?, count: row.get(1)? })
+                Ok(Statistic {
+                    name: row.get(0)?,
+                    count: row.get(1)?,
+                    bucket: row.get(2)?,
+                })
             })?;
             Ok(rows.collect::<Result<Vec<_>, _>>()?)
         })
@@ -867,6 +891,51 @@ mod tests {
     }
 
     #[test]
+    fn statistics_group_by_local_time_within_the_selected_dates() {
+        let database = Database::open(":memory:").unwrap();
+        database
+            .with_connection(|connection| {
+                connection.execute_batch(
+                    "INSERT INTO logs (appName, windowTitle, timestamp) VALUES
+                     ('Code', 'A', datetime('2026-09-29 23:59:59', 'utc')),
+                     ('Code', 'A', datetime('2026-09-30 00:00:00', 'utc')),
+                     ('Code', 'B', datetime('2026-09-30 00:15:00', 'utc')),
+                     ('Code', 'A', datetime('2026-09-30 23:59:59', 'utc')),
+                     ('Code', 'A', datetime('2026-10-01 00:00:00', 'utc'));",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let start = Some("2026-09-30");
+        let end = Some("2026-10-01");
+        let hours = database
+            .statistics(start, start, Some("appName"), Some(TimeBucket::Hour))
+            .unwrap();
+        assert_eq!(hours.len(), 2);
+        assert_eq!(hours[0].bucket.as_deref(), Some("00:00"));
+        assert_eq!(hours[0].count, 2);
+        assert_eq!(hours[1].bucket.as_deref(), Some("23:00"));
+
+        let days = database
+            .statistics(start, end, Some("windowTitle"), Some(TimeBucket::Day))
+            .unwrap();
+        assert_eq!(days.len(), 3);
+        assert_eq!(days[0].bucket.as_deref(), start);
+        assert_eq!(days[0].name.as_deref(), Some("A"));
+        assert_eq!(days[0].count, 2);
+        assert_eq!(days.iter().map(|row| row.count).sum::<i64>(), 4);
+
+        let months = database
+            .statistics(start, end, Some("appName"), Some(TimeBucket::Month))
+            .unwrap();
+        assert_eq!(months.len(), 2);
+        assert_eq!(months[0].bucket.as_deref(), Some("2026-09"));
+        assert_eq!(months[0].count, 3);
+        assert_eq!(months[1].bucket.as_deref(), Some("2026-10"));
+    }
+
+    #[test]
     fn reads_existing_log_rows_without_schema_migration() {
         let database = Database::open(":memory:").unwrap();
         database
@@ -892,10 +961,11 @@ mod tests {
             .unwrap();
 
         let statistics = database
-            .statistics(Some("2026-09-20"), Some("2026-09-20"), None)
+            .statistics(Some("2026-09-20"), Some("2026-09-20"), None, None)
             .unwrap();
         assert_eq!(statistics[0].name.as_deref(), Some("Code"));
         assert_eq!(statistics[0].count, 2);
+        assert!(statistics[0].bucket.is_none());
 
         let history = database.activity_history().unwrap();
         assert_eq!(history.len(), 3);

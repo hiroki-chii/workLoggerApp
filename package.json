@@ -10,7 +10,7 @@
     "build": "npm run build:tauri",
     "build:tauri": "tauri build --bundles nsis",
     "tauri": "tauri",
-    "test": "npm run test:tauri && node --test test/screen-data.test.mjs test/desktop-api.test.mjs",
+    "test": "npm run test:tauri && node --test test/screen-data.test.mjs test/desktop-api.test.mjs test/dashboard-stats.test.mjs test/legend-selection.test.mjs",
     "test:tauri": "cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "keywords": [],

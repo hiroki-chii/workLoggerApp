@@ -1,0 +1,163 @@
+.preferences {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 20px 32px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.preferences > section {
+  margin-bottom: 26px;
+}
+
+.preferences > section > h2,
+.help-view > h2 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.preference-row,
+.preferences > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 16px;
+}
+
+.preference-row + .preference-row {
+  border-top: 1px solid var(--border);
+}
+
+.preference-row small,
+.preferences > details p {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.preference-row small {
+  margin-top: 4px;
+}
+
+label.preference-row {
+  cursor: pointer;
+}
+
+.preference-row input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--text);
+  cursor: pointer;
+}
+
+.preference-row select {
+  max-width: 100%;
+  flex: none;
+}
+
+.preferences > details {
+  border-bottom: 1px solid var(--border);
+}
+
+.preferences > details > summary {
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+
+.preferences > details > summary:hover {
+  color: var(--text-muted);
+}
+
+.preferences > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.preferences > details > summary svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.preferences > details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.preferences > details[open] {
+  padding-bottom: 16px;
+}
+
+.preferences > details p + p {
+  margin-top: 10px;
+}
+
+.help-view code {
+  color: var(--text);
+}
+
+.rule-fields,
+.rule-label,
+.rule-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.rule-fields,
+.rule-label {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.rule-fields {
+  margin: 16px 0;
+  border: 0;
+  padding: 0;
+}
+
+.rule-fields input[type="text"] {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.rule-fields input[type="color"] {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  cursor: pointer;
+}
+
+.rule-label span:nth-child(2),
+.rule-label svg {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.rule-label i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.reset-options .btn,
+.rule-actions .remove-rule:hover {
+  color: var(--danger);
+}
+
+.reset-options .preference-row,
+.preference-row:has(select) {
+  flex-wrap: wrap;
+}
+
+.reset-options p,
+.preference-row:has(select) > span {
+  flex: 1 1 250px;
+}

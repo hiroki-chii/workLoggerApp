@@ -31,8 +31,15 @@ export const ThemeProvider = ({ children }) => {
       if (theme === 'system') updateTheme();
     };
     
+    const syncTheme = event => {
+      if (event.key === 'theme') setTheme(event.newValue || 'system');
+    };
     mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      mediaQuery.removeEventListener('change', handleChange);
+      window.removeEventListener('storage', syncTheme);
+    };
   }, [theme]);
 
   return (

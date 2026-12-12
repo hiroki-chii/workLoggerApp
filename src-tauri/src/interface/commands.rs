@@ -8,7 +8,7 @@ use crate::{
     app_state::AppState,
     domain::fatigue::FatigueSnapshot,
     infrastructure::database::{
-        ActivityLog, HeatmapCell, Statistic, StatusSnapshot, WindowRule, WindowRuleInput,
+        ActivityLog, HeatmapCell, Statistic, StatusSnapshot, TimeBucket, WindowRule, WindowRuleInput,
     },
 };
 
@@ -39,6 +39,7 @@ pub fn get_activity_statistics(
     start_date: Option<String>,
     end_date: Option<String>,
     group_by: Option<String>,
+    bucket_by: Option<TimeBucket>,
 ) -> CommandResult<Vec<Statistic>> {
     state
         .database
@@ -46,6 +47,7 @@ pub fn get_activity_statistics(
             start_date.as_deref(),
             end_date.as_deref(),
             group_by.as_deref(),
+            bucket_by,
         )
         .map_err(command_error)
 }
