@@ -8,6 +8,8 @@ import AppShell from './AppShell';
 import { SettingsView, HelpView } from './Preferences';
 import { duration } from './ActivityLineChart';
 import ActivityStats from './ActivityStats';
+import { PetIcon, PetSettings } from './Pet';
+import { PET_STATES } from './petAnimation';
 import { RemainingTime, ActivityProgress } from './ActivityTimer';
 import { mergeAndSortStats, timeBucketFor } from './utils/dashboard-stats';
 import { createScreenLoader } from './utils/screen-data.mjs';
@@ -73,108 +75,6 @@ const getFatigueAdvice = (statusName, pomodoro = null) => {
   if (statusName === 'Calm') return "リラックスして取り組みましょう。";
   if (statusName === 'Restored') return "新鮮な気持ちで始めましょう。";
   return "作業を始めると、ここに状態が表示されます。";
-};
-
-const PetIcon = ({ status, size = 40 }) => {
-  let bodyColor = '#10b981';
-  let eyeLeft = <circle cx="14" cy="18" r="2" fill="#fff" />;
-  let eyeRight = <circle cx="26" cy="18" r="2" fill="#fff" />;
-  let mouth = <path d="M 18 24 Q 20 27 22 24" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-  let className = 'pet-bounce';
-
-  if (status === 'Restored') {
-    bodyColor = '#10b981';
-    className = 'pet-bounce';
-    mouth = <path d="M 18 23 Q 20 26 22 23" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-  } else if (status === 'Focused') {
-    bodyColor = '#29bf92';
-    className = 'pet-pulse-subtle';
-    mouth = <path d="M 18 22 Q 20 25 22 22" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-  } else if (status === 'Calm') {
-    bodyColor = '#38bdf8';
-    className = 'pet-float';
-    eyeLeft = <path d="M 12 18.5 L 16 18" stroke="#fff" strokeWidth="2" strokeLinecap="round" />;
-    eyeRight = <path d="M 24 18 L 28 18.5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />;
-    mouth = <path d="M 18 24 Q 20 27 22 24" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-  } else if (status === 'Strained') {
-    bodyColor = '#fb923c';
-    className = 'pet-shake';
-    // 左右非対称にするために目を左寄りに
-    eyeLeft = <circle cx="12" cy="18" r="1.5" fill="#fff" />;
-    eyeRight = <circle cx="24" cy="18" r="1.5" fill="#fff" />;
-    mouth = <path d="M 15 25 Q 18 21 21 25" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-  } else { // Critical
-    bodyColor = '#f87171';
-    className = 'pet-danger-shake';
-    // 左右非対称にするために目を左寄りに
-    eyeLeft = <path d="M 10 16 L 14 20 M 14 16 L 10 20" stroke="#fff" strokeWidth="2" strokeLinecap="round" />;
-    eyeRight = <path d="M 22 16 L 26 20 M 26 16 L 22 20" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-    mouth = <path d="M 15 25 Q 18 21 21 25" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />;
-  }
-
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 40 40" style={{ display: 'inline-block', verticalAlign: 'middle', WebkitAppRegion: 'no-drag' }}>
-      <path d="M 4 24 C 4 10, 36 10, 36 24 C 36 34, 28 36, 20 36 C 12 36, 4 34, 4 24 Z" fill={bodyColor} />
-      {(status === 'Restored' || status === 'Focused') && (
-        <>
-          <ellipse cx="9" cy="23" rx="2.2" ry="1.4" fill="#ffbcbf" />
-          <ellipse cx="31" cy="23" rx="2.2" ry="1.4" fill="#ffbcbf" />
-        </>
-      )}
-      <g transform="translate(0 3)">
-        {eyeLeft}
-        {eyeRight}
-        {mouth}
-      </g>
-      {status === 'Focused' && (
-        <>
-          <path d="M5 10 Q5 14 2 14 Q5 14 5 18 Q5 14 8 14 Q5 14 5 10" fill="#f6ba48" className="pet-sparkle" />
-          <path d="M34 3 Q34 9 29 9 Q34 9 34 15 Q34 9 39 9 Q34 9 34 3" fill="#f6ba48" className="pet-sparkle" style={{ animationDelay: '0.4s' }} />
-        </>
-      )}
-      {(status === 'Critical' || status === 'Strained') && (
-        <>
-          <path d="M 31 11 Q 33 13 32 15 Q 31 16 30 14 Q 29 13 31 11 Z" fill="#38bdf8" />
-          <path d="M 34 14 Q 36 16 35 18 Q 34 19 33 17 Q 32 16 34 14 Z" fill="#38bdf8" />
-        </>
-      )}
-    </svg>
-  );
-};
-
-const PET_PREVIEW_STATES = [
-  { status: 'Restored', label: '回復', motion: '元気に跳ねます' },
-  { status: 'Calm', label: '穏やか', motion: 'ゆっくり浮かびます' },
-  { status: 'Focused', label: '集中', motion: 'きらめきながら小さく伸び縮みします' },
-  { status: 'Strained', label: '疲れ気味', motion: '左右に歩きます' },
-  { status: 'Critical', label: '限界', motion: '左右に速く歩きます' }
-];
-
-const PetPreview = () => {
-  const [status, setStatus] = useState('Restored');
-  const selected = PET_PREVIEW_STATES.find(state => state.status === status);
-
-  return (
-    <section className="pet-preview" aria-labelledby="pet-preview-title">
-      <h2 id="pet-preview-title">ペットのアニメーション</h2>
-      <p className="pet-preview-description">状態を選ぶと、ミニ画面のペットの動きを確認できます。</p>
-      <div className="pet-preview-content">
-        <div className="pet-preview-stage" role="img" aria-label={`${selected.label}（${status}）のペット：${selected.motion}`}>
-          <PetIcon key={status} status={status} size={80} />
-        </div>
-        <div className="pet-preview-controls">
-          <label htmlFor="pet-preview-status">プレビューする状態</label>
-          <select id="pet-preview-status" value={status} onChange={event => setStatus(event.target.value)}>
-            {PET_PREVIEW_STATES.map(state => (
-              <option key={state.status} value={state.status}>{state.label}（{state.status}）</option>
-            ))}
-          </select>
-          <p className="pet-preview-description" aria-live="polite">{selected.motion}</p>
-          <p className="pet-preview-description">プレビューは実際の疲労状態や記録には影響しません。</p>
-        </div>
-      </div>
-    </section>
-  );
 };
 
 function Modal({ title, onClose, children, className = '' }) {
@@ -277,7 +177,7 @@ function WorkDuration({ seconds }) {
   );
 }
 
-function FocusPanel({ fatigue, interval, onModeChange, onControl }) {
+function FocusPanel({ fatigue, interval, petId, onModeChange, onControl }) {
   const { statusName, pomodoro } = fatigue;
   const isBreak = pomodoro?.phase === 'break';
   const paused = pomodoro?.status === 'paused';
@@ -289,7 +189,7 @@ function FocusPanel({ fatigue, interval, onModeChange, onControl }) {
     <section className="focus-panel">
       <div className="focus-message">
         <div aria-hidden="true">
-          <PetIcon status={pet === 'Initializing' ? 'Calm' : pet} size={72} />
+          <PetIcon petId={petId} status={pet === 'Initializing' ? 'Calm' : pet} size={72} />
         </div>
         <h2>{title}</h2>
         <p>{getFatigueAdvice(statusName, pomodoro).replace('\n', '')}</p>
@@ -700,8 +600,10 @@ function App() {
       await desktopApi.updateSettings({ [key]: finalValue });
       setSettings(prev => ({ ...prev, [key]: finalValue }));
       desktopApi.notifyAppChanged();
+      return true;
     } catch (err) {
       console.error('設定の保存に失敗しました:', err);
+      return false;
     }
   };
 
@@ -809,6 +711,7 @@ function App() {
         return (
           <>
             <FocusPanel
+              petId={settings.pet_type}
               fatigue={fatigueData}
               interval={interval}
               onModeChange={handleModeChange}
@@ -955,7 +858,7 @@ function App() {
             editForm={editForm}
             setEditForm={setEditForm}
           >
-            <PetPreview />
+            <PetSettings petId={settings.pet_type} onSelect={id => handleSaveSetting('pet_type', id)} />
           </SettingsView>
         );
 
@@ -974,7 +877,7 @@ function App() {
   if (isMiniMode) {
     const { pomodoro, statusName, idleRate, activeLogs } = fatigueData;
     const paused = pomodoro?.status === 'paused';
-    const pet = PET_PREVIEW_STATES.find(state => state.status === statusName);
+    const pet = PET_STATES.find(state => state.status === statusName);
     const phase = pomodoro?.phase === 'work' ? '作業' : '休憩';
 
     return (
@@ -999,7 +902,7 @@ function App() {
             <>
               <strong title={statusName}>{pet?.label || '集計中'}</strong>
               {pet && <span>稼働率 {100 - idleRate}%</span>}
-              {pet && settings.show_pet_in_mini === 'true' && <PetIcon status={statusName} />}
+              {pet && settings.show_pet_in_mini === 'true' && <PetIcon petId={settings.pet_type} status={statusName} />}
             </>
           )}
         </div>

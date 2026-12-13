@@ -172,8 +172,9 @@ export function SettingsView({
             onChange={event => handleSaveSetting('show_pet_in_mini', String(event.target.checked))}
           />
         </label>
-        {children}
       </section>
+
+      {children}
 
       <details>
         <summary>表示名の変更ルール <ChevronDown size={17} /></summary>

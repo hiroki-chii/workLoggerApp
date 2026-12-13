@@ -174,6 +174,7 @@ impl Database {
             ("show_mini_on_close", "true".to_owned()),
             ("mini_window_position", "右下".to_owned()),
             ("show_pet_in_mini", "true".to_owned()),
+            ("pet_type", "mochi".to_owned()),
             ("current_mode", "tracking".to_owned()),
             ("enable_fatigue_alert", "true".to_owned()),
             ("pomodoro_start_ms", now_ms.to_string()),
@@ -812,6 +813,22 @@ mod tests {
         assert_eq!(settings.get("sampling_interval"), Some(&"10".to_owned()));
         assert_eq!(settings.get("sliding_window_size"), Some(&"90".to_owned()));
         assert_eq!(database.activity_history().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn pet_selection_survives_initialization_without_changing_other_settings() {
+        let database = Database::open(":memory:").unwrap();
+        let mut expected = database.settings().unwrap();
+        assert_eq!(expected["pet_type"], "mochi");
+        for pet in ["cat", "penguin", "robot", "mochi"] {
+            database
+                .update_settings(HashMap::from([("pet_type".to_owned(), pet.to_owned())]))
+                .unwrap();
+            database.with_connection(|conn| Database::initialize(conn)).unwrap();
+            expected.insert("pet_type".to_owned(), pet.to_owned());
+            assert_eq!(database.settings().unwrap(), expected);
+        }
+        assert!(database.activity_history().unwrap().is_empty());
     }
 
     #[test]
