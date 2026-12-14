@@ -110,7 +110,7 @@ label.preference-row {
   color: var(--accent);
 }
 
-.pet-simulator {
+.pet-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(370px, 1.1fr);
   align-items: center;
@@ -181,7 +181,7 @@ label.preference-row {
 
 @container (max-width: 740px) {
   .pet-choices button { flex-direction: column; }
-  .pet-simulator { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pet-preview { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .pet-actions { justify-content: center; }
   .pet-actions select { margin-left: 0; }
 }

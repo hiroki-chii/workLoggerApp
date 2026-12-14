@@ -1,12 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ListVideo, Pause, Play, RotateCcw } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
-import { drawPet, getPet, PETS, PET_STATES, POSE_SECONDS, previewFrame } from './petAnimation';
+import { drawPet, getPet, petElapsedSeconds, PETS, PET_SPEEDS, PET_STATES, POSE_SECONDS, previewFrame } from './petAnimation';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// ライブ表示とシミュレーターで同じ描画を使い、指定した秒数では静止させる。
-export function PetIcon({ petId, status, size = 40, seconds }) {
+// プレビューでは再生位置を直接指定し、ライブ表示では設定した速度でループする。
+export function PetIcon({ petId, status, size = 40, seconds, speed = 1 }) {
   const ref = useRef(null);
   const { resolvedTheme } = useTheme();
   const pixels = Math.ceil(size * Math.max(2, window.devicePixelRatio));
@@ -21,7 +21,7 @@ export function PetIcon({ petId, status, size = 40, seconds }) {
     const start = performance.now();
     function tick(now) {
       if (now - last >= 1000 / 30 - 1) {
-        paint(((now - start) / 1000) % POSE_SECONDS);
+        paint(petElapsedSeconds(now - start, speed) % POSE_SECONDS);
         last = now;
       }
       frame = requestAnimationFrame(tick);
@@ -37,7 +37,7 @@ export function PetIcon({ petId, status, size = 40, seconds }) {
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [petId, status, seconds, resolvedTheme, pixels]);
+  }, [petId, status, seconds, speed, resolvedTheme, pixels]);
 
   return (
     <canvas className="pet-icon" ref={ref} width={pixels} height={pixels}
@@ -45,14 +45,13 @@ export function PetIcon({ petId, status, size = 40, seconds }) {
   );
 }
 
-export function PetSettings({ petId, onSelect }) {
+export function PetSettings({ petId, speed, onSave }) {
   const pet = getPet(petId);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [startIndex, setStartIndex] = useState(0);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
   const { index, seconds, duration } = previewFrame(startIndex, position);
   const { status, label } = PET_STATES[index];
   const finished = position >= duration;
@@ -64,7 +63,7 @@ export function PetSettings({ petId, onSelect }) {
     function tick(now) {
       const elapsed = now - last;
       if (elapsed >= 1000 / 30 - 1) {
-        setPosition(previous => Math.min(duration, previous + elapsed * speed / 1000));
+        setPosition(previous => Math.min(duration, previous + petElapsedSeconds(elapsed, speed)));
         last = now;
       }
       frame = requestAnimationFrame(tick);
@@ -91,18 +90,17 @@ export function PetSettings({ petId, onSelect }) {
     setPlaying(nextIndex === null || !reducedMotion().matches);
   }
 
-  async function selectPet(id) {
-    if (saving) return;
+  async function saveSetting(key, value) {
     setFailed(false);
-    if (id !== pet.id) {
-      setSaving(true);
-      const saved = await onSelect(id);
-      setSaving(false);
-      if (!saved) {
-        setFailed(true);
-        return;
-      }
-    }
+    setSaving(true);
+    const saved = await onSave(key, value);
+    setSaving(false);
+    setFailed(!saved);
+    return saved;
+  }
+
+  async function selectPet(id) {
+    if (id !== pet.id && !(await saveSetting('pet_type', id))) return;
     preview(index);
   }
 
@@ -119,13 +117,13 @@ export function PetSettings({ petId, onSelect }) {
           </button>
         ))}
       </div>
-      {failed && <p role="alert">ペットの変更を保存できませんでした。もう一度お試しください。</p>}
+      {failed && <p role="alert">ペットの設定を保存できませんでした。もう一度お試しください。</p>}
 
-      <h3>アニメーションシミュレーター</h3>
-      <p>状態や再生速度を変えても、実際の疲労状態や作業記録には影響しません。</p>
-      <div className="pet-simulator">
+      <h3>アニメーションプレビュー</h3>
+      <p>再生速度はダッシュボードとミニ画面にも反映されます。状態の切り替えはプレビューのみです。</p>
+      <div className="pet-preview">
         <div className="pet-stage" role="img" aria-label={pet.name + 'のプレビュー（' + label + '）'}>
-          {[[144, '拡大'], [72, 'タイマー 72px'], [40, 'ミニ 40px']].map(([size, title]) => (
+          {[[144, '拡大'], [72, 'ダッシュボード 72px'], [40, 'ミニ 40px']].map(([size, title]) => (
             <div key={size}>
               <PetIcon petId={pet.id} status={status} size={size} seconds={seconds} />
               <span>{title}</span>
@@ -160,11 +158,11 @@ export function PetSettings({ petId, onSelect }) {
             <button type="button" className="btn" onClick={() => preview(null)}>
               <ListVideo size={16} />5段階を通し再生
             </button>
-            <select value={speed} aria-label="再生速度" onChange={event => setSpeed(Number(event.target.value))}>
-              <option value="0.5">0.5倍速</option>
-              <option value="1">標準速度</option>
-              <option value="1.5">1.5倍速</option>
-              <option value="2">2倍速</option>
+            <select value={speed} aria-label="再生速度" disabled={saving}
+              onChange={event => saveSetting('pet_animation_speed', event.target.value)}>
+              {PET_SPEEDS.map(rate => (
+                <option key={rate} value={rate}>{rate === 1 ? '標準速度' : rate + '倍速'}</option>
+              ))}
             </select>
           </div>
         </div>

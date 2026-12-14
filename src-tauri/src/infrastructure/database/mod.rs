@@ -175,6 +175,7 @@ impl Database {
             ("mini_window_position", "右下".to_owned()),
             ("show_pet_in_mini", "true".to_owned()),
             ("pet_type", "mochi".to_owned()),
+            ("pet_animation_speed", "1".to_owned()),
             ("current_mode", "tracking".to_owned()),
             ("enable_fatigue_alert", "true".to_owned()),
             ("pomodoro_start_ms", now_ms.to_string()),
@@ -816,16 +817,26 @@ mod tests {
     }
 
     #[test]
-    fn pet_selection_survives_initialization_without_changing_other_settings() {
+    fn pet_settings_survive_initialization_without_changing_other_settings() {
         let database = Database::open(":memory:").unwrap();
         let mut expected = database.settings().unwrap();
         assert_eq!(expected["pet_type"], "mochi");
-        for pet in ["cat", "penguin", "robot", "mochi"] {
-            database
-                .update_settings(HashMap::from([("pet_type".to_owned(), pet.to_owned())]))
-                .unwrap();
+        assert_eq!(expected["pet_animation_speed"], "1");
+        for (pet, speed) in [
+            ("mochi", "0.1"),
+            ("mochi", "0.25"),
+            ("cat", "0.5"),
+            ("penguin", "1.5"),
+            ("robot", "2"),
+            ("mochi", "1"),
+        ] {
+            let changes = HashMap::from([
+                ("pet_type".to_owned(), pet.to_owned()),
+                ("pet_animation_speed".to_owned(), speed.to_owned()),
+            ]);
+            database.update_settings(changes.clone()).unwrap();
             database.with_connection(|conn| Database::initialize(conn)).unwrap();
-            expected.insert("pet_type".to_owned(), pet.to_owned());
+            expected.extend(changes);
             assert_eq!(database.settings().unwrap(), expected);
         }
         assert!(database.activity_history().unwrap().is_empty());

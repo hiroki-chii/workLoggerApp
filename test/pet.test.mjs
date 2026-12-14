@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPet, PETS, PET_STATES, previewFrame } from '../frontend/src/petAnimation.js';
+import { getPet, getPetSpeed, petElapsedSeconds, PETS, PET_STATES, POSE_SECONDS, previewFrame } from '../frontend/src/petAnimation.js';
+
+test('pet speed defaults to normal and scales preview and live animation time', () => {
+  for (const value of [undefined, '', 'invalid', '0', '-1', '3']) {
+    assert.equal(getPetSpeed(value), 1);
+  }
+  for (const [rate, afterThreeSeconds] of [
+    [0.1, 0.3], [0.25, 0.75], [0.5, 1.5], [1, 3], [1.5, 4.5], [2, 6]
+  ]) {
+    const speed = getPetSpeed(String(rate));
+    assert.equal(petElapsedSeconds(1000, speed), rate);
+    const elapsed = petElapsedSeconds(3000, speed);
+    assert.equal(previewFrame(0, elapsed).seconds, Math.min(afterThreeSeconds, POSE_SECONDS));
+    assert.equal(elapsed % POSE_SECONDS, afterThreeSeconds % POSE_SECONDS);
+  }
+});
 
 test('pet selection resolves saved choices and defaults to mochi for older settings', () => {
   assert.equal(getPet().id, 'mochi');

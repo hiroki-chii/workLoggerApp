@@ -13,6 +13,29 @@ test('mini window fetches only lightweight live state', async () => {
   assert.deepEqual(calls.sort(), ['fatigue', 'settings', 'status']);
 });
 
+test('dashboard and mini window reload the saved pet speed after a settings change', async () => {
+  let speed = '1';
+  const api = {
+    getSettings: () => ({ pet_animation_speed: speed }),
+    getWindowRules: () => [],
+    getActivityStatistics: () => [],
+    getFatigue: () => ({}),
+    getStatus: () => ({})
+  };
+  const screens = [false, true].map(mini => ({
+    loader: createScreenLoader(api),
+    request: { mini, tab: 'dashboard', range: {}, signal: new AbortController().signal }
+  }));
+  for (const { loader, request } of screens) {
+    assert.equal((await loader.load(request)).settings.pet_animation_speed, '1');
+  }
+  speed = '1.5';
+  for (const { loader, request } of screens) {
+    loader.invalidate();
+    assert.equal((await loader.load(request)).settings.pet_animation_speed, '1.5');
+  }
+});
+
 test('dashboard skips log history, heatmap and title scan', async () => {
   const calls = [];
   const loader = createScreenLoader({

@@ -30,6 +30,16 @@ export function getPet(id) {
 }
 
 export const POSE_SECONDS = 4;
+export const PET_SPEEDS = [0.1, 0.25, 0.5, 1, 1.5, 2];
+
+export function getPetSpeed(value) {
+  const speed = Number(value);
+  return PET_SPEEDS.includes(speed) ? speed : 1;
+}
+
+export function petElapsedSeconds(elapsedMs, speed) {
+  return elapsedMs * speed / 1000;
+}
 
 export function previewFrame(startIndex, position) {
   const duration = POSE_SECONDS * (startIndex === null ? PET_STATES.length : 1);

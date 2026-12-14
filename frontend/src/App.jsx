@@ -9,7 +9,7 @@ import { SettingsView, HelpView } from './Preferences';
 import { duration } from './ActivityLineChart';
 import ActivityStats from './ActivityStats';
 import { PetIcon, PetSettings } from './Pet';
-import { PET_STATES } from './petAnimation';
+import { getPetSpeed, PET_STATES } from './petAnimation';
 import { RemainingTime, ActivityProgress } from './ActivityTimer';
 import { mergeAndSortStats, timeBucketFor } from './utils/dashboard-stats';
 import { createScreenLoader } from './utils/screen-data.mjs';
@@ -177,7 +177,7 @@ function WorkDuration({ seconds }) {
   );
 }
 
-function FocusPanel({ fatigue, interval, petId, onModeChange, onControl }) {
+function FocusPanel({ fatigue, interval, petId, petSpeed, onModeChange, onControl }) {
   const { statusName, pomodoro } = fatigue;
   const isBreak = pomodoro?.phase === 'break';
   const paused = pomodoro?.status === 'paused';
@@ -189,7 +189,7 @@ function FocusPanel({ fatigue, interval, petId, onModeChange, onControl }) {
     <section className="focus-panel">
       <div className="focus-message">
         <div aria-hidden="true">
-          <PetIcon petId={petId} status={pet === 'Initializing' ? 'Calm' : pet} size={72} />
+          <PetIcon petId={petId} speed={petSpeed} status={pet === 'Initializing' ? 'Calm' : pet} size={72} />
         </div>
         <h2>{title}</h2>
         <p>{getFatigueAdvice(statusName, pomodoro).replace('\n', '')}</p>
@@ -701,6 +701,7 @@ function App() {
   };
 
   const interval = Number(settings.sampling_interval) || 10;
+  const petSpeed = getPetSpeed(settings.pet_animation_speed);
   const pending = dashboard?.dateRange !== dateRange || dashboard.groupBy !== groupBy ||
     (bucketBy && dashboard.bucketBy !== bucketBy);
   const bucketLabel = { hour: '時間別', day: '日別', month: '月別' }[bucketBy];
@@ -712,6 +713,7 @@ function App() {
           <>
             <FocusPanel
               petId={settings.pet_type}
+              petSpeed={petSpeed}
               fatigue={fatigueData}
               interval={interval}
               onModeChange={handleModeChange}
@@ -858,7 +860,7 @@ function App() {
             editForm={editForm}
             setEditForm={setEditForm}
           >
-            <PetSettings petId={settings.pet_type} onSelect={id => handleSaveSetting('pet_type', id)} />
+            <PetSettings petId={settings.pet_type} speed={petSpeed} onSave={handleSaveSetting} />
           </SettingsView>
         );
 
@@ -902,7 +904,9 @@ function App() {
             <>
               <strong title={statusName}>{pet?.label || '集計中'}</strong>
               {pet && <span>稼働率 {100 - idleRate}%</span>}
-              {pet && settings.show_pet_in_mini === 'true' && <PetIcon petId={settings.pet_type} status={statusName} />}
+              {pet && settings.show_pet_in_mini === 'true' && (
+                <PetIcon petId={settings.pet_type} speed={petSpeed} status={statusName} />
+              )}
             </>
           )}
         </div>
