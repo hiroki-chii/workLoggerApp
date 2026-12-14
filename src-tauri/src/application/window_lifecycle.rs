@@ -63,7 +63,20 @@ pub fn setup(app: &AppHandle) -> AppResult<()> {
             }
         }
         tauri::WindowEvent::Focused(true) => {
-            let _ = hide_mini(&main_app);
+            // 非アクティブ時の×ボタン押下や最小化では、メイン画面を隠した直後に
+            // 遅延した Focused(true) が届くことがあるため、表示中かつ非最小化時のみミニ画面を隠す。
+            let should_hide = main_app
+                .get_webview_window("main")
+                .map(|window| {
+                    should_hide_mini_on_main_focus(
+                        window.is_visible().unwrap_or(false),
+                        window.is_minimized().unwrap_or(false),
+                    )
+                })
+                .unwrap_or(false);
+            if should_hide {
+                let _ = hide_mini(&main_app);
+            }
         }
         tauri::WindowEvent::Resized(_) => {
             if main_app
@@ -158,4 +171,22 @@ fn saved_position_is_visible(app: &AppHandle, x: i32, y: i32) -> AppResult<bool>
 fn required_window(app: &AppHandle, label: &str) -> AppResult<WebviewWindow> {
     app.get_webview_window(label)
         .ok_or_else(|| crate::error::AppError::ActivitySource(format!("{label} window is unavailable")))
+}
+
+// メイン画面が表示中かつ最小化されていない場合のみ、フォーカス取得時にミニ画面を隠す。
+fn should_hide_mini_on_main_focus(is_visible: bool, is_minimized: bool) -> bool {
+    is_visible && !is_minimized
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_hide_mini_on_main_focus;
+
+    #[test]
+    fn hides_mini_only_when_main_is_visible_and_not_minimized() {
+        assert!(should_hide_mini_on_main_focus(true, false));
+        assert!(!should_hide_mini_on_main_focus(false, false));
+        assert!(!should_hide_mini_on_main_focus(true, true));
+        assert!(!should_hide_mini_on_main_focus(false, true));
+    }
 }

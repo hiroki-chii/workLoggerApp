@@ -1,3 +1,29 @@
+## 2026-12-14 19:49
+- `npm run build` を実行し、非アクティブ時のミニ画面非表示不具合修正を反映したポータブル版（`src-tauri/target/release/workloggerapp.exe`）および NSIS インストーラー版（`src-tauri/target/release/bundle/nsis/ゆとリズム_2.2.0_x64-setup.exe`）を再ビルド。
+  - 更新日時：`2026-12-14 19:52:30`
+  - SHA256（ポータブル版）：`74169D9079DCD2E75B3EF5225DEAC2AB3B7F6501E86D20188402E533A14432AB`
+  - SHA256（インストーラー版）：`9B9BF58E292C6B26A7F7F22D8B382FB24BA4DD7444EB0625BAB303F0D77CE7CB`
+
+## 2026-12-14 19:47
+- ポータブル版およびインストール版への修正反映状況を確認し、ソース修正のみで再ビルド未実施（成果物は `2026-12-14 15:06〜15:07` のまま）である旨を回答。
+
+## 2026-12-14 19:38
+- メイン画面が非アクティブな状態で×ボタン等から閉じた際にミニ画面が隠れてしまう不具合を修正。
+  - `src-tauri/src/application/window_lifecycle.rs` の `WindowEvent::Focused(true)` ハンドラで、メイン画面が表示中かつ最小化されていない場合のみ `hide_mini` を実行するよう `should_hide_mini_on_main_focus` による判定とユニットテストを追加。
+  - テスト：Rust テスト 22件（新規 1件含む、うちレジストリテスト `toggles_only_this_executable_in_an_isolated_key` 1件は通常権限環境で実行確認）および JavaScript テスト 15件すべてに合格。
+
+## 2026-12-14 19:18
+- メイン画面が非アクティブな状態で×ボタンから閉じた際にミニ画面が表示されない原因を調査。
+  - `src-tauri/src/application/window_lifecycle.rs` および Tauri 2（`tao` / `wry` / `tauri-runtime-wry`）の Windows 向けフォーカスイベント処理を確認し、`CloseRequested`（同期実行）によるメイン非表示・ミニ画面表示の直後に、クリック起因で非同期配送される `WindowEvent::Focused(true)` が到達し、表示状態を確認せず無条件で `hide_mini` を呼んでいることが原因と特定。
+
+## 2026-12-14 15:20
+- アプリ「ゆとリズム」をバージョン `2.2.0`（MSIX `2.2.0.0`）へ更新し、Microsoft Store へ更新申請を提出。
+  - バージョン更新：`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` を `2.2.0` に、`src-tauri/msix/AppxManifest.xml` を `2.2.0.0`（`YutorhythmStartup` 宣言維持）に更新。
+  - テスト：`npm test` の JavaScript テスト 15件および Rust テスト 21件すべてに合格（うちレジストリテスト `toggles_only_this_executable_in_an_isolated_key` は通常権限環境で実行確認）。
+  - ビルド：`npm run build` でリリース実行ファイル（`src-tauri/target/release/workloggerapp.exe`）および NSIS インストーラー（`src-tauri/target/release/bundle/nsis/ゆとリズム_2.2.0_x64-setup.exe`）を生成。
+  - MSIX 作成・検証：`makepri.exe` / `makeappx.exe` で `src-tauri/target/store-update-2.2.0/yutorhythm-2.2.0.0-x64.msix` を作成し、再展開して `AppxManifest.xml`（`2.2.0.0`・`YutorhythmStartup`）および `workloggerapp.exe`・`monitor.ps1` の SHA256 ハッシュ一致を確認。
+  - ストア申請：Microsoft Partner Center にて Submission 4（ID: `1152921505702700531`）を作成し、`yutorhythm-2.2.0.0-x64.msix` のアップロード（旧 `2.1.0.0` は置換削除）および日本語リスティング「このバージョンの新機能」更新後、`Submit for certification` を実行（ステータス：`Update in certification` / `Pre-processing` 進行中）。
+
 ## 2026-12-12 10:49
 - 折れ線グラフの凡例をダブルクリックすると、その項目だけを表示するように変更。同じ項目を再度ダブルクリックすると全表示に戻り、単クリックでは従来どおり個別に表示を切り替えられる。
 - JavaScriptのテスト10件に合格。Tauriポータブル版の実行ファイルを再ビルドし、通常の配置先に反映してハッシュ値を照合。
