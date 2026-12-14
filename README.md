@@ -4,6 +4,10 @@
 
 ## 🌟 主な機能
 
+### Windows サインイン時の自動起動
+- 「設定」→「起動」→「PC起動時にゆとリズムを開く」で切り替えられます。初期設定はオフです。
+- オンにすると、次回から現在のユーザーが Windows にサインインしたときにメイン画面が開きます。Windows 側で無効にした場合は「設定」→「アプリ」→「スタートアップ」も確認してください。
+
 ### 📊 自動アクティビティ記録
 - 10秒ごとにアクティブなウィンドウ名とタイトルを自動取得。
 - 60秒以上の無操作を検知すると、自動的に記録を停止（プライバシーと正確性の両立）。
@@ -63,6 +67,8 @@ npm run dev
 npm run build
 ```
 ビルドされた Windows 配布物は `src-tauri/target/release/bundle/` に出力されます。
+
+Microsoft Store 用の MSIX を別途作成する場合は、[AppxManifest.xml](./src-tauri/msix/AppxManifest.xml) のバージョンを配布版に合わせて使用してください。自動起動には `YutorhythmStartup` の宣言が必要です。
 
 以前の Electron 版から移行する場合も、活動履歴と設定は `%APPDATA%\\workloggerapp\\logs.db` を引き継ぎます。インストール前に旧アプリを終了してください。
 

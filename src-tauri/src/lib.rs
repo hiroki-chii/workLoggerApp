@@ -25,6 +25,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             interface::commands::get_settings,
+            interface::commands::get_autostart,
+            interface::commands::set_autostart,
             interface::commands::get_window_rules,
             interface::commands::get_window_titles,
             interface::commands::get_activity_statistics,

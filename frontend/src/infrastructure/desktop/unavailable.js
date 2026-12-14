@@ -27,7 +27,8 @@ export class UnavailableDesktopApi {
 }
 
 for (const method of [
-  'getSettings', 'getWindowRules', 'getWindowTitles', 'getActivityStatistics',
+  'getSettings', 'getAutostart', 'setAutostart',
+  'getWindowRules', 'getWindowTitles', 'getActivityStatistics',
   'getActivityHistory', 'getHeatmap', 'getFatigue', 'getStatus',
   'getActivityBreakdown', 'updateSettings', 'controlPomodoro',
   'clearActivityHistory', 'resetFatigue', 'createWindowRule',

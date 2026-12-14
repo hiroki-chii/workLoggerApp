@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Edit2, Trash2 } from 'lucide-react';
 import { desktopApi } from './infrastructure/desktop';
 import './Preferences.css';
@@ -55,6 +55,68 @@ function RuleFields({ value, onChange, editing = false }) {
         onChange={change}
       />
     </>
+  );
+}
+
+function AutostartSetting() {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+
+  async function sync(enabled) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const next = enabled === undefined
+        ? await desktopApi.getAutostart()
+        : await desktopApi.setAutostart(enabled);
+      setState(next);
+      if ((enabled && next === 'disabled') || (enabled === false && next === 'enabled')) {
+        setError('自動起動の設定を変更できませんでした。');
+      }
+    } catch (err) {
+      console.error(err);
+      setError(enabled === undefined
+        ? '自動起動の設定を確認できませんでした。'
+        : '自動起動の設定を変更できませんでした。');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    const refresh = () => sync();
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+
+  const managed = state === 'disabledByPolicy' || state === 'enabledByPolicy';
+  return (
+    <section>
+      <h2>起動</h2>
+      <label className="preference-row">
+        <span>
+          PC起動時にゆとリズムを開く
+          <small>{managed
+            ? 'この設定は組織によって管理されています。'
+            : state === 'disabledByUser'
+              ? 'Windowsの「設定」→「アプリ」→「スタートアップ」で有効にできます。'
+              : 'Windowsにサインインすると、メイン画面が自動で開きます。'}</small>
+        </span>
+        <input
+          type="checkbox"
+          checked={state === 'enabled' || state === 'enabledByPolicy'}
+          disabled={busy || !state || managed || state === 'disabledByUser'}
+          onChange={event => sync(event.target.checked)}
+        />
+      </label>
+      {error && <p role="alert">{error} <button className="btn" onClick={() => sync()}>再読み込み</button></p>}
+    </section>
   );
 }
 
@@ -120,6 +182,7 @@ export function SettingsView({
 
   return (
     <div className="preferences">
+      <AutostartSetting />
       <section>
         <h2>トラッキング</h2>
         <label className="preference-row">

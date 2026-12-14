@@ -4,6 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 
+use crate::infrastructure::windows::autostart::{autostart, AutostartState};
 use crate::{
     app_state::AppState,
     domain::fatigue::FatigueSnapshot,
@@ -16,6 +17,16 @@ type CommandResult<T> = Result<T, String>;
 
 fn command_error(error: impl std::fmt::Display) -> String {
     error.to_string()
+}
+
+#[tauri::command]
+pub async fn get_autostart() -> CommandResult<AutostartState> {
+    autostart(None).await.map_err(command_error)
+}
+
+#[tauri::command]
+pub async fn set_autostart(enabled: bool) -> CommandResult<AutostartState> {
+    autostart(Some(enabled)).await.map_err(command_error)
 }
 
 #[tauri::command]

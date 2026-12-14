@@ -1,3 +1,5 @@
+pub mod autostart;
+
 use std::{mem::size_of, path::Path};
 
 use windows_sys::Win32::{
