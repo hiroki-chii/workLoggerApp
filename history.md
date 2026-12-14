@@ -1,3 +1,11 @@
+## 2026-12-14 20:12
+- アプリ「ゆとリズム」をバージョン `2.2.1`（MSIX `2.2.1.0`）へ更新し、Microsoft Store へ更新申請を提出。
+  - バージョン更新：`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` を `2.2.1` に、`src-tauri/msix/AppxManifest.xml` を `2.2.1.0`（`YutorhythmStartup` 宣言維持）に更新。
+  - テスト：Rust 単体テスト 22件（通常権限環境で個別実行したレジストリテスト `toggles_only_this_executable_in_an_isolated_key` 1件とその他 21件）および JavaScript 単体テスト 15件すべてに合格。
+  - ビルド：`npm run build` でリリース実行ファイル（`src-tauri/target/release/workloggerapp.exe`、SHA256: `62FC37E7BB6A9F4AC54EB4B454A05650FEB6C6EA75CF4EAFC291E304FFC5BC2A`）および NSIS インストーラー（`src-tauri/target/release/bundle/nsis/ゆとリズム_2.2.1_x64-setup.exe`）を生成。
+  - MSIX 作成・検証：`makepri.exe` / `makeappx.exe` で `src-tauri/target/store-update-2.2.1/yutorhythm-2.2.1.0-x64.msix`（5,208,298 bytes）を作成し、再展開して `AppxManifest.xml`（`2.2.1.0`・`YutorhythmStartup`）および `workloggerapp.exe`・`monitor.ps1` の SHA256 ハッシュ一致を確認。
+  - ストア申請：Microsoft Partner Center にて Submission 4（`2.2.0.0`）の公開済みを確認後、Submission 5（ID: `1152921505702704521`）を作成し、`yutorhythm-2.2.1.0-x64.msix` のアップロード（旧 `2.2.0.0` は置換削除）および日本語リスティング「このバージョンの新機能」更新後、`Submit for certification` を実行（ステータス：`Update in certification` / `Pre-processing` 進行中）。
+
 ## 2026-12-14 19:49
 - `npm run build` を実行し、非アクティブ時のミニ画面非表示不具合修正を反映したポータブル版（`src-tauri/target/release/workloggerapp.exe`）および NSIS インストーラー版（`src-tauri/target/release/bundle/nsis/ゆとリズム_2.2.0_x64-setup.exe`）を再ビルド。
   - 更新日時：`2026-12-14 19:52:30`
